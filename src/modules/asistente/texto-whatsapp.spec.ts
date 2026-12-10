@@ -33,6 +33,19 @@ describe('el prompt del sistema', () => {
     expect(p).toContain('pasar_a_persona');
   });
 
+  /* 07/12 y 10/12/2026: sin direcciones en el prompt, el asistente las inventó
+     («Av. Busch N° 2180», «Andrés Manso #256 … Cañada Strongest»). */
+  it('lleva las dos sedes reales con su mapa y prohíbe dar cualquier otra dirección', () => {
+    const p = promptDelSistema(base);
+    expect(p).toContain('Universo 641, Santa Cruz de la Sierra');
+    expect(p).toContain('https://maps.app.goo.gl/CfFbxoEoe2RDmZYT7');
+    expect(p).toContain('Edificio Marvill');
+    expect(p).toContain('https://maps.app.goo.gl/Jh9rnmUxbQgHmhoQ6');
+    expect(p).toContain('Nunca des otra calle');
+    expect(p).toMatch(/direcciones y el estado de un pago salen SOLO/);
+    for (const inventada of ['Busch', 'Andrés Manso', 'Cañada']) expect(p).not.toContain(inventada);
+  });
+
   it('en ventas, cobrar es la tarjeta: nunca datos bancarios ni el QR', () => {
     expect(promptDelSistema(base)).toContain('enviar_promocion');
     expect(promptDelSistema({ ...base, ventas: false })).not.toContain('enviar_promocion');

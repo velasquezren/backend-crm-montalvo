@@ -15,6 +15,13 @@ describe('preguntaPorUbicacion', () => {
     'dónde se encuentran',
     'a dónde tengo que ir para la consulta?',
     'DONDE ATIENDEN',
+    /* Faltas reales (10/12/2026): la que no entró hizo que el asistente inventara una calle. */
+    'Donde es su ubicasion',
+    'me pasa la hubicacion',
+    'su ubicacio porfa',
+    'cual es la direcion',
+    'la dirrecion por favor',
+    'mandeme la direcsion',
   ])('sí: «%s»', texto => {
     expect(preguntaPorUbicacion(texto)).toBe(true);
   });
@@ -25,6 +32,8 @@ describe('preguntaPorUbicacion', () => {
     '¿Dónde puedo ver mi informe?',
     'Mi dirección es calle Junín 123',
     'Le mando a su dirección de correo',
+    'mi direcion es av banzer',
+    'su direcion de correo cual es',
     '¿Cuánto cuesta la consulta?',
     'Ya estoy en la clínica',
     'Hola, quiero una cita',

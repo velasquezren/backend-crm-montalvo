@@ -1,3 +1,5 @@
+import { SEDE_PRINCIPAL } from '../../common/clinica/sedes';
+
 /**
  * Ubicación de la clínica y detección de «¿dónde quedan?».
  *
@@ -10,11 +12,11 @@
  * del mapa), resueltas desde https://maps.app.goo.gl/CfFbxoEoe2RDmZYT7.
  */
 export const UBICACION_CLINICA = {
-  latitud: -17.7995078,
-  longitud: -63.1998084,
-  nombre: 'Clínica Montalvo',
-  direccion: 'Universo 641, Santa Cruz de la Sierra',
-  enlace: 'https://maps.app.goo.gl/CfFbxoEoe2RDmZYT7',
+  latitud: SEDE_PRINCIPAL.latitud,
+  longitud: SEDE_PRINCIPAL.longitud,
+  nombre: SEDE_PRINCIPAL.nombre,
+  direccion: SEDE_PRINCIPAL.direccion,
+  enlace: SEDE_PRINCIPAL.enlace,
 } as const;
 
 /** Lo que precede al pin. No promete tiempos: puede ser domingo. */
@@ -40,8 +42,11 @@ export const CONTENIDO_PIN = `📍 ${UBICACION_CLINICA.nombre} · ${UBICACION_CL
  * correo o es la de la propia paciente.
  */
 const PIDE_UBICACION: readonly RegExp[] = [
-  /\bubicacion(es)?\b/,
-  /\bubicad[oa]s?\b/,
+  /* Con las faltas que se escriben de verdad en WhatsApp: «ubicasion», «hubicacion»,
+     «ubicacio», «ubicacion». El 10/12/2026 «Donde es su ubicasion» no entró aquí, le
+     contestó el asistente y se inventó una calle. */
+  /\bh?ubica(c|s|z|sc)i?o(n|m)?(es)?\b/,
+  /\bh?ubicad[oa]s?\b/,
   /\bubi\b/,
   /\b(google )?maps?\b/,
   /\bmapa\b/,
@@ -53,8 +58,9 @@ const PIDE_UBICACION: readonly RegExp[] = [
   /\ben que (zona|calle|barrio|avenida)\b/,
 ];
 
-const DIRECCION = /\bdireccion\b/;
-const DIRECCION_AJENA = /\b(mi|su|tu) direccion\b|\b(correo|email|e mail|mail|electronica)\b/;
+/* «direccion», «direcion», «dirrecion», «direcsion», «direccio». */
+const DIRECCION = /\bdirr?ec{1,2}s?io(n)?\b/;
+const DIRECCION_AJENA = /\b(mi|su|tu) dirr?ec{1,2}s?io(n)?\b|\b(correo|email|e mail|mail|electronica)\b/;
 
 /** Minúsculas, sin tildes y sin signos: «¿Dónde están?» → «donde estan». */
 export function normalizar(texto: string): string {
