@@ -195,7 +195,10 @@ export class WhatsappCloudService {
         this.logger.warn(`No se pudo marcar leído (${respuesta.status}): ${await respuesta.text()}`);
       }
     } catch (error) {
-      this.logger.error('Excepción al marcar leído en Meta', error);
+      /* Aviso y no error: es cosmético (el doble check azul) y un corte de red
+         hacia Meta no cambia nada del CRM. Como error ensuciaba el registro
+         (11 en una semana) y taparía uno de verdad. */
+      this.logger.warn(`No se pudo marcar leído en Meta: ${error instanceof Error ? error.name : 'error'}`);
     }
   }
 
