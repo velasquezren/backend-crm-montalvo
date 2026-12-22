@@ -283,6 +283,8 @@ describe('entrega de resultados contra Postgres real', () => {
     expect(porAvisar.contadores).toMatchObject({ POR_AVISAR: 0, ESPERANDO: 1 });
     const esperando = await service.pendientes({ estado: 'ESPERANDO' }, asistente);
     expect(esperando.datos[0].aviso?.estadoMensaje).toBe('ENVIADO');
+    /* Enviado desde el CRM, a la ficha del propio paciente: dice quién, y nada de FileMaker. */
+    expect(esperando.datos[0].aviso).toMatchObject({ enviadoPor: 'Asistente', usuarioFilemaker: null, otroDestinatario: null });
   });
 
   it('envía el ID de acceso como variable del botón, nunca el código', async () => {
@@ -678,8 +680,11 @@ describe('aviso pedido desde FileMaker', () => {
     expect(auditoria.usuarioId).toBe(CUENTA_FILEMAKER);
     expect(auditoria.cambios).toMatchObject({ informeId: INFORME, origen: 'FILEMAKER', usuarioFilemaker: 'recepcion2' });
 
-    /* Ya avisado: sale de «Por avisar» del CRM como cualquier otro aviso. */
-    expect((await service.pendientes({}, asistente)).contadores).toMatchObject({ POR_AVISAR: 0, ESPERANDO: 1 });
+    /* Ya avisado: sale de «Por avisar» del CRM como cualquier otro aviso, y la
+       fila dice que salió de FileMaker y quién pulsó. */
+    const cola = await service.pendientes({ estado: 'ESPERANDO' }, asistente);
+    expect(cola.contadores).toMatchObject({ POR_AVISAR: 0, ESPERANDO: 1 });
+    expect(cola.datos[0].aviso).toMatchObject({ enviadoPor: 'FileMaker', usuarioFilemaker: 'recepcion2', otroDestinatario: null });
   });
 
   /* FileMaker anota ENVIADO con lo que le contesta el CRM: no puede decirlo si Meta lo rechazó. */
@@ -889,6 +894,15 @@ describe('aviso pedido desde FileMaker', () => {
         const auditoria = await prisma.auditLog.findFirstOrThrow({ where: { accion: 'RESULTADO_ENVIADO', entidadId: aviso.id } });
         expect(auditoria.cambios).toMatchObject({ origen: 'FILEMAKER', destino: 'OTRA_FICHA' });
         expect(await prisma.conversacion.count({ where: { cliente: { pac: 'PAC33009' }, lineaId: LINEA } })).toBe(0);
+
+        /* La cola del CRM lo dice: la fila es del paciente, pero el aviso —y su
+           chat— están en la ficha de la madre. */
+        const [fila] = (await service.pendientes({ estado: 'ESPERANDO' }, asistente)).datos;
+        expect(fila.paciente).toMatchObject({ nombre: 'Paciente Vinculado', telefono: '+59170000001' });
+        expect(fila.aviso).toMatchObject({
+          usuarioFilemaker: 'recepcion2', otroDestinatario: { nombre: 'Madre sintética', telefono: '+59170000094' },
+        });
+        expect(fila.conversacionId).toBe(chatMadre.id);
       } finally {
         await prisma.avisoResultado.deleteMany();
         await prisma.cliente.deleteMany({ where: { pac: 'PAC-OTRA' } });

@@ -161,6 +161,17 @@ Código: `modules/resultados/resultados-filemaker.controller.ts`,
 Pruebas: `resultados.integracion.spec.ts` («aviso pedido desde FileMaker»,
 contra Postgres real) y `avisos-filemaker.guard.spec.ts`.
 
+## Cómo se ve en la cola del CRM (22/12/2026)
+
+Cada fila avisada de «Resultados clínicos» dice de dónde salió el aviso:
+«Desde FileMaker · <cuenta que pulsó>» o «Desde el CRM · <asistente>»
+(`aviso.enviadoPor`, `aviso.usuarioFilemaker`; este último sale de la auditoría
+`RESULTADO_ENVIADO`, porque el aviso guarda la cuenta fija del CRM). Si
+FileMaker lo mandó al WhatsApp de otra ficha, la fila lo dice con nombre y
+número (`aviso.otroDestinatario`) y el acceso al chat abre el de quien lo
+recibió, que es donde está el mensaje. Antes mostraba el teléfono del paciente
+junto a «Entregado» y abría un chat sin el aviso. Código: `ResultadosService.filas`.
+
 ## Campos `_envio` del registro de FileMaker
 
 | Resultado | `estado` | `fecha_envio`, `hora_envio`, `usu_envio` | `telefono_envio` |

@@ -41,11 +41,28 @@ export interface FilaEntrega {
   sinFicha: 'SIN_COINCIDENCIA' | 'CI_REPETIDO' | null;
   /** Cómo figura el paciente en el portal de resultados. */
   pacientePortal: { nombre: string; pac: string | null; ci: string | null };
-  /** Ya avisado: cuándo y en qué estado quedó el mensaje. */
-  aviso: { enviadoEn: Date; estadoMensaje: string | null; codigoErrorEnvio: number | null } | null;
+  /** Ya avisado: cuándo, en qué estado quedó el mensaje, quién lo mandó y a quién. */
+  aviso: {
+    enviadoEn: Date;
+    estadoMensaje: string | null;
+    codigoErrorEnvio: number | null;
+    /** La cuenta del CRM que figura como remitente («FileMaker» si salió de allí). */
+    enviadoPor: string | null;
+    /** La cuenta de FileMaker que pulsó el botón. `null` = se envió desde el CRM. */
+    usuarioFilemaker: string | null;
+    /**
+     * A quién le llegó, cuando NO es la ficha del paciente: FileMaker eligió el
+     * WhatsApp de otra ficha (madre e hija comparten número). Sin esto la fila
+     * mostraba el teléfono del paciente junto a «Entregado», y no era verdad.
+     */
+    otroDestinatario: { nombre: string; telefono: string | null } | null;
+  } | null;
   /** Primera vez que el paciente abrió su informe. Es lo que importa: entregado no es visto. */
   abiertoEn: string | null;
-  /** Su chat en la línea de resultados, si ya existe: a donde contestará. */
+  /**
+   * El chat de la línea de resultados donde está (o estará) el aviso, si ya
+   * existe: el de quien lo recibió cuando fue a otra ficha, si no el del paciente.
+   */
   conversacionId: string | null;
 }
 
@@ -243,11 +260,33 @@ export class ResultadosService {
       this.clientes.reconocerPacientes(informes.map(informe => informe.paciente)),
       this.prisma.avisoResultado.findMany({
         where: { informeId: { in: informes.map(informe => informe.informeId) } },
-        select: { informeId: true, enviadoEn: true, mensaje: { select: { estadoEnvio: true, codigoErrorEnvio: true } } },
+        select: {
+          id: true, informeId: true, enviadoEn: true,
+          enviadoPor: { select: { nombre: true } },
+          cliente: { select: { id: true, nombre: true, telefono: true } },
+          mensaje: { select: { estadoEnvio: true, codigoErrorEnvio: true } },
+        },
       }),
     ]);
     const porInforme = new Map(avisos.map(aviso => [aviso.informeId, aviso]));
-    const fichas = reconocidos.flatMap(r => (r.cliente ? [r.cliente.id] : []));
+    /* Quién pulsó en FileMaker solo está en la auditoría del envío: el aviso
+       guarda la cuenta fija del CRM, que es la misma para todas. */
+    const desdeFilemaker = new Map(
+      (avisos.length
+        ? await this.prisma.auditLog.findMany({
+            where: { entidad: 'AvisoResultado', entidadId: { in: avisos.map(aviso => aviso.id) }, accion: ACCION_AVISO_ENVIADO },
+            select: { entidadId: true, cambios: true },
+          })
+        : []
+      ).flatMap(auditoria => {
+        const usuario = usuarioFilemakerDe(auditoria.cambios);
+        return usuario ? [[auditoria.entidadId, usuario] as const] : [];
+      }),
+    );
+    const fichas = [...new Set([
+      ...reconocidos.flatMap(r => (r.cliente ? [r.cliente.id] : [])),
+      ...avisos.map(aviso => aviso.cliente.id),
+    ])];
     const lineas = [...new Set(informes.map(informe => this.lineaDe(informe.tipo)))];
     const chats = new Map(
       (
@@ -261,6 +300,8 @@ export class ResultadosService {
     return informes.map((informe, i): FilaEntrega => {
       const { cliente, via, motivo } = reconocidos[i];
       const aviso = porInforme.get(informe.informeId);
+      /* El aviso está en el chat de quien lo recibió; sin aviso, en el del paciente. */
+      const destinatario = aviso?.cliente ?? cliente;
       return {
         informeId: informe.informeId,
         tipo: informe.tipo ?? 'ECOGRAFIA',
@@ -276,9 +317,14 @@ export class ResultadosService {
           enviadoEn: aviso.enviadoEn,
           estadoMensaje: aviso.mensaje?.estadoEnvio ?? null,
           codigoErrorEnvio: aviso.mensaje?.estadoEnvio === 'FALLIDO' ? aviso.mensaje.codigoErrorEnvio : null,
+          enviadoPor: aviso.enviadoPor.nombre,
+          usuarioFilemaker: desdeFilemaker.get(aviso.id) ?? null,
+          otroDestinatario: aviso.cliente.id === cliente?.id
+            ? null
+            : { nombre: aviso.cliente.nombre, telefono: aviso.cliente.telefono },
         } : null,
         abiertoEn: informe.abiertoEn,
-        conversacionId: cliente ? (chats.get(`${cliente.id} ${this.lineaDe(informe.tipo)}`) ?? null) : null,
+        conversacionId: destinatario ? (chats.get(`${destinatario.id} ${this.lineaDe(informe.tipo)}`) ?? null) : null,
       };
     });
   }
@@ -842,4 +888,11 @@ export class ResultadosService {
     const enlace = canal.portal ? `${canal.portal}/${informe.accesoId}` : `acceso ${informe.accesoId}`;
     return `Aviso de resultado disponible — ${informe.estudio}. Enlace enviado: ${enlace}`;
   }
+}
+
+/** La cuenta de FileMaker que pidió el aviso, según la auditoría del envío; `null` si salió del CRM. */
+function usuarioFilemakerDe(cambios: Prisma.JsonValue): string | null {
+  if (!cambios || typeof cambios !== 'object' || Array.isArray(cambios)) return null;
+  const usuario = cambios.usuarioFilemaker;
+  return typeof usuario === 'string' && usuario.trim() ? usuario.trim() : null;
 }
