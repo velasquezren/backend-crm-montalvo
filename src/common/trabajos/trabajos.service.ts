@@ -50,6 +50,8 @@ export class TrabajosService implements OnApplicationBootstrap, OnApplicationShu
   private boss: PgBoss | null = null;
   private readonly temporizadores: NodeJS.Timeout[] = [];
   private readonly corriendo = new Set<string>();
+  private modo: ModoTrabajos = 'APAGADO';
+  private programadas: readonly Tarea[] = [];
 
   constructor(
     private readonly config: ConfigService,
@@ -70,6 +72,17 @@ export class TrabajosService implements OnApplicationBootstrap, OnApplicationShu
 
   /** Programa las tareas. Separado del arranque de Nest para que las pruebas pasen las suyas. */
   async arrancar(tareas: readonly Tarea[], connectionString = process.env['DATABASE_URL']): Promise<ModoTrabajos> {
+    this.programadas = tareas;
+    this.modo = await this.programar(tareas, connectionString);
+    return this.modo;
+  }
+
+  /** Qué corre y con qué: para la pantalla «Estado del sistema». Sin ejecutar ni consultar nada. */
+  resumen(): { modo: ModoTrabajos; tareas: Array<Pick<Tarea, 'nombre' | 'descripcion' | 'cron'>> } {
+    return { modo: this.modo, tareas: this.programadas.map(({ nombre, descripcion, cron }) => ({ nombre, descripcion, cron })) };
+  }
+
+  private async programar(tareas: readonly Tarea[], connectionString: string | undefined): Promise<ModoTrabajos> {
     if (!tareas.length) return 'APAGADO';
     if (this.config.get<string>('TRABAJOS_PGBOSS') === 'on') {
       try {
@@ -87,6 +100,7 @@ export class TrabajosService implements OnApplicationBootstrap, OnApplicationShu
   }
 
   async detener(): Promise<void> {
+    this.modo = 'APAGADO';
     for (const t of this.temporizadores.splice(0)) clearTimeout(t);
     const boss = this.boss;
     this.boss = null;

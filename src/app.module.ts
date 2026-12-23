@@ -6,6 +6,7 @@ import { LIMITES_GLOBALES } from './common/limites/limites';
 
 import { AuditModule } from './common/audit/audit.module';
 import { HealthModule } from './common/health/health.module';
+import { SistemaModule } from './common/sistema/sistema.module';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { LoggingInterceptor } from './common/logging/logging.interceptor';
 import { RolesGuard } from './common/guards/roles.guard';
@@ -41,6 +42,7 @@ import { PrismaModule } from './prisma/prisma.module';
     PrismaModule,
     AuditModule,
     HealthModule,
+    SistemaModule,
     PushModule,
     TrabajosModule,
     AuthModule,
